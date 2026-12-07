@@ -439,6 +439,20 @@ h1,h2{font-stretch:106%}
 #phones .phrow{display:flex;gap:18px;overflow-x:auto;padding-bottom:12px;max-width:1400px;margin:0 auto}
 #phones figure{margin:0;flex:none;display:grid;gap:6px;justify-items:start}
 #phones iframe{width:375px;height:720px;border:8px solid #12353d;border-radius:28px;background:var(--bg)}
+/* Portretter av ordførerkandidatene */
+.portrait{display:block;flex:none;border-radius:50%}
+.portrait.inl{display:inline-block;vertical-align:middle;margin-right:8px}
+.mayorbox .portrait{box-shadow:0 0 0 2px #e8a317}
+.say .who .portrait{box-shadow:0 0 0 3px #e8a317}
+.candline{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.cand{position:relative;padding-right:86px;min-height:92px}.cand .portrait{position:absolute;right:12px;top:50%;transform:translateY(-50%)}
+.cands.small2 .cand{padding-right:72px;min-height:72px}
+.mayorpic{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);z-index:2;filter:drop-shadow(0 6px 12px #0005)}
+.mayorpic .portrait{width:clamp(84px,16vw,150px);height:auto;box-shadow:0 0 0 5px #fff,0 0 0 8px #e8a317}
+.live .mayorpic .portrait{width:52px;box-shadow:0 0 0 3px #fff,0 0 0 5px #e8a317}
+.pchain.drop{animation:pdrop 1.1s .25s cubic-bezier(.3,1.45,.5,1) both}
+@keyframes pdrop{from{transform:translateY(-105px)}to{transform:none}}
+.clist>div{display:flex;align-items:center;gap:4px}
 @media (prefers-reduced-motion:reduce){.gavel,.confetti{display:none}}
 </style>
 <script>window.FIREBASE_CONFIG=window.FIREBASE_CONFIG||null</script>
@@ -704,7 +718,7 @@ const VL={
  sammenslaing:['Større kommuner og sterkere fagmiljøer','Innbyggerne skal avgjøre framtida til kommunen','Fjordvik skal være en egen kommune også i framtida'],
  bilfri:['Mer plass til folk og mindre plass til biler i sentrum','Et sentrum for både bilister og gående','Det skal være lett å parkere i sentrum']};
 // Velgertillit ved valg 1 (programløfte, populært løfte, ikke noe løfte), og når løftet blir testet i periode 2 (holdt, brutt)
-const VL_PROG=3,VL_POP=6,VL_NONE=-3,VL_KEEP=3,VL_BREAK=-5,VL_PTS=1;
+const VL_PROG=2,VL_POP=4,VL_NONE=-2,VL_KEEP=3,VL_BREAK=-5,VL_PTS=1;
 // Tre løfter per parti, hvert knyttet til én sak i periode 2: to etter partiprogrammet og ett som er populært blant velgerne.
 // Det populære løftet hentes helst fra en sak der partiet egentlig ikke vil det velgerne vil (et dilemma). Sortert alfabetisk, så rekkefølgen ikke avslører sakene.
 function vlOptions(cases,polls,id){const c2=cases.slice(3,6),pref={'0':4,'-1':3,'1':2,'-2':1};let pop=-1,best=-1;
@@ -734,11 +748,14 @@ function effect(cid,party,yes,no,adopted,poll,opt){opt=opt||{};no=no||[];const r
  return{uv,ua,w,pop,dm,dvVote,dvRes,dvMay,dv:dvVote+dvRes+dvMay,dpk,mayor:!!opt.mayor,fell:!adopted,against,ny:yes.length,byes:bad<=0?bad:null}}
 function tally(votes,seats,mayor,mv){const t={A:0,B:0,C:0},g=groupSeats(seats,mayor);for(const id in votes)if(votes[id]&&t[votes[id]]!==undefined)t[votes[id]]+=g[id]||0;if(mayor&&mv&&seats[mayor]>0)t[mv]++;return t}
 // Valgmodell: sympatisører (persons) – overganger (nullsum) – mobilisering (hvor mange av egne som stemmer) – sofavelgere
-function election(st,ids,rand){const symTot=ids.reduce((s,i)=>s+st.sym[i],0);const raw={};for(const i of ids)raw[i]=st.sym[i]*Math.max(0.6,1+0.009*(st.velger[i]-50));
+// Hvor mye velgertillit, medlemmer og valgkamp betyr ved valget. Kalibrert ved simulering (400 spill): i snitt ±1,3 mandat per parti
+// per valg (før: ±0,45), og hvert sjuende parti går fram eller tilbake med 3 mandater eller mer. Tak og gulv hindrer helt urimelige utfall.
+const EL_VW=0.04,EL_FLOOR=0.6,EL_CAP=1.5,EL_MW=0.006,EL_MOBMIN=0.45,EL_MA=0.09,EL_SA=0.10;
+function election(st,ids,rand){const symTot=ids.reduce((s,i)=>s+st.sym[i],0);const raw={};for(const i of ids)raw[i]=st.sym[i]*Math.min(EL_CAP,Math.max(EL_FLOOR,1+EL_VW*(st.velger[i]-50)));
  const rawTot=ids.reduce((s,i)=>s+raw[i],0);const sym2={},mob={},sofa={},votes={},sw={};let sofaWant=0;
  for(const i of ids){sym2[i]=raw[i]*symTot/rawTot;const a=st.alloc[i]||{mob:0,nye:0},b=st.bonus[i]||0;
-  mob[i]=Math.min(0.9,Math.max(0.4,BASEMOB+0.003*(st.medlem[i]-70)+0.05*(1-Math.exp(-a.mob/3))+0.01*b+rand.noise[i]+rand.weather));
-  sofa[i]=st.sofa*(0.06*(1-Math.exp(-a.nye/3))+0.006*b)*(0.6+st.velger[i]/125);sofaWant+=sofa[i]}
+  mob[i]=Math.min(0.9,Math.max(EL_MOBMIN,BASEMOB+EL_MW*(st.medlem[i]-70)+EL_MA*(1-Math.exp(-a.mob/3))+0.01*b+rand.noise[i]+rand.weather));
+  sofa[i]=st.sofa*(EL_SA*(1-Math.exp(-a.nye/3))+0.006*b)*(0.6+st.velger[i]/125);sofaWant+=sofa[i]}
  const cap=st.sofa*0.5;if(sofaWant>cap)for(const i of ids)sofa[i]*=cap/sofaWant;
  let tot=0;for(const i of ids){votes[i]=Math.round(sym2[i]*mob[i]+sofa[i]);sw[i]=Math.round((sym2[i]-st.sym[i])*mob[i]);tot+=votes[i]}
  const shares={};for(const i of ids)shares[i]=votes[i]/tot;const al=allocate(votes,ids);
@@ -847,6 +864,59 @@ function runFX(root){while(FXQ.length){const f=FXQ.shift();try{f(root)}catch(e){
 function syncAnim(root){if(RM||!root||!root.getAnimations)return;try{for(const a of root.getAnimations({subtree:true})){const t=a.effect&&a.effect.getTiming();if(t&&t.iterations===Infinity)a.startTime=0}}catch(e){}}
 // Spøkelset: valgløftet kommer tilbake for å hjemsøke partiet
 const GHOST=`<svg class="ghost" viewBox="0 0 40 46" aria-hidden="true" focusable="false"><path d="M4 21a16 16 0 0 1 32 0v21l-5.3-4-5.4 4-5.3-4-5.4 4-5.3-4L4 42z" fill="#f5f7f6" stroke="#12353d" stroke-width="2.2" stroke-linejoin="round"/><circle cx="14.5" cy="19.5" r="2.7" fill="#12353d"/><circle cx="25.5" cy="19.5" r="2.7" fill="#12353d"/><ellipse cx="20" cy="28" rx="3.2" ry="3.8" fill="#12353d"/></svg>`;
+// Ordførerkandidatene: ett portrett per kandidat, tegnet ut fra spillkoden og partiet.
+// Frisyre og hårfarge fordeles slik at ingen kandidater i samme spill er like. Klærne har partiets farge.
+const FEM=new Set(['Kari','Ingrid','Sigrid','Hanne','Marit','Linn','Randi','Mona']);
+const PSKIN=['#f7d7bd','#eebd95','#d79b6e','#b5784c','#8a5634','#f3c9a5','#c98a5c','#6e4329','#e7b48c'];
+const PHAIRC=['#2a201c','#55331f','#8a5a2b','#c8913f','#e6c77d','#a9a9a9','#ececec','#a6402a','#d76fa3','#3a8f8b'];
+const PSTYLES=['kort','skill','krøll','knute','langt','pasje','skallet','pigg','hale','topp'];
+let PCNT=0;
+function shade(c,f){const n=parseInt(c.slice(1),16),m=v=>Math.max(0,Math.min(255,Math.round(v*f)));return '#'+[m(n>>16),m(n>>8&255),m(n&255)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function tint(c,f){const n=parseInt(c.slice(1),16),m=v=>Math.round(v+(255-v)*f);return '#'+[m(n>>16),m(n>>8&255),m(n&255)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function face(seed,id){const k=Math.max(0,PORDER.indexOf(id)),perm=(salt,n)=>{const r=rng(seed*131+salt),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+ const r=rng(seed*977+k*61+7),fem=FEM.has(String(cname(seed,id)).split(' ')[0]),sp=perm(1,10),pick=a=>a[Math.floor(r()*a.length)];
+ let style=PSTYLES[sp[k]];if(fem&&style==='skallet')style=PSTYLES[sp[9]];if(!fem&&style==='pasje')style=PSTYLES[sp[9]]==='skallet'?'skallet':PSTYLES[sp[9]];
+ return{fem,style,hair:PHAIRC[perm(2,10)[k]],skin:PSKIN[perm(3,9)[k]],glasses:r()<.45?pick(['rund','firkant','stor']):'',beard:!fem&&r()<.65?pick(['bart','skjegg','fipp','bart']):'',
+  brow:1.8+r()*2.2,tilt:r()*5-2.5,mouth:pick(['smil','glis','lurt','glis']),blush:r()<.55,freck:r()<.3,ear:fem?r()<.65:r()<.12,rx:19+r()*3.5,ry:22.5+r()*3,nose:pick(['bue','rund','spiss']),neck:pick(['slips','sløyfe','skjerf','krage'])}}
+function portrait(seed,id,o={}){const f=face(seed,id),c=P[id]?P[id].color:'#888',s=o.size||56,uid='pp'+(++PCNT),hx=50,hy=48,rx=f.rx,ry=f.ry,t=hy-ry,L=hx-rx-1,R=hx+rx+1,hc=f.hair,dk=shade(hc,.7),sk=f.skin;
+ const curls=(a0,a1,st,rr,dx,dy)=>{let x='';for(let a=a0;a<=a1;a+=st){const q=a*Math.PI/180;x+=`<circle cx="${(hx+Math.cos(q)*(rx+dx)).toFixed(1)}" cy="${(hy-3+Math.sin(q)*(ry+dy)).toFixed(1)}" r="${rr}" fill="${hc}"/>`}return x};
+ const back={langt:`<path d="M${L-4} ${hy-2}C${L-5} ${t-8} ${R+5} ${t-8} ${R+4} ${hy-2}L${R+7} ${hy+30}Q${hx} ${hy+38} ${L-7} ${hy+30}Z" fill="${hc}"/>`,
+  pasje:`<path d="M${L-4} ${hy+10}C${L-6} ${t-8} ${R+6} ${t-8} ${R+4} ${hy+10}Q${R} ${hy+15} ${R-4} ${hy+10}L${L+4} ${hy+10}Q${L} ${hy+15} ${L-4} ${hy+10}Z" fill="${hc}"/>`,
+  hale:`<path d="M${R-3} ${hy-12}C${R+18} ${hy-14} ${R+14} ${hy+20} ${R+8} ${hy+28}C${R+8} ${hy+12} ${R+2} ${hy+2} ${R-4} ${hy-2}Z" fill="${hc}"/>`,
+  knute:`<circle cx="${hx}" cy="${t-5}" r="8.5" fill="${hc}"/><path d="M${hx-6} ${t-1}h12" stroke="${dk}" stroke-width="1.6"/>`,
+  krøll:curls(150,390,20,8.5,3,3)}[f.style]||'';
+ const front={kort:`<path d="M${L} ${hy-3}C${L} ${t-7} ${R} ${t-7} ${R} ${hy-3}C${R-3} ${t+9} ${L+3} ${t+9} ${L} ${hy-3}Z" fill="${hc}"/>`,
+  skill:`<path d="M${L} ${hy}C${L-1} ${t-6} ${R+1} ${t-7} ${R} ${hy-4}C${R-4} ${t+6} ${hx+3} ${t+4} ${hx-5} ${t+9}C${hx-9} ${t+13} ${L+3} ${t+12} ${L} ${hy}Z" fill="${hc}"/>`,
+  krøll:curls(195,345,22,7,-1,-2),
+  knute:`<path d="M${L} ${hy-4}C${L} ${t-5} ${R} ${t-5} ${R} ${hy-4}C${R-3} ${t+7} ${L+3} ${t+7} ${L} ${hy-4}Z" fill="${hc}"/>`,
+  langt:`<path d="M${L} ${hy-2}C${L} ${t-5} ${R} ${t-5} ${R} ${hy-2}C${R-3} ${t+10} ${hx+2} ${t+5} ${hx} ${t+5}C${hx-2} ${t+5} ${L+3} ${t+10} ${L} ${hy-2}Z" fill="${hc}"/>`,
+  pasje:`<path d="M${L} ${hy-3}C${L} ${t-6} ${R} ${t-6} ${R} ${hy-3}L${R-2} ${t+12}L${L+2} ${t+12}Z" fill="${hc}"/>`,
+  skallet:`<ellipse cx="${L+1.5}" cy="${hy-3}" rx="3.2" ry="7" fill="${hc}"/><ellipse cx="${R-1.5}" cy="${hy-3}" rx="3.2" ry="7" fill="${hc}"/><ellipse cx="${hx-7}" cy="${t+6}" rx="5" ry="2.6" fill="#fff" opacity=".45" transform="rotate(-20 ${hx-7} ${t+6})"/>`,
+  pigg:`<path d="M${L} ${hy-4}L${L+1} ${t+1}L${L+6} ${t+4}L${L+8} ${t-7}L${hx-6} ${t+2}L${hx-2} ${t-10}L${hx+3} ${t+1}L${hx+8} ${t-8}L${R-6} ${t+3}L${R-1} ${t-3}L${R} ${hy-4}C${R-3} ${t+10} ${L+3} ${t+10} ${L} ${hy-4}Z" fill="${hc}"/>`,
+  hale:`<path d="M${L} ${hy-3}C${L} ${t-6} ${R} ${t-6} ${R} ${hy-3}C${R-4} ${t+8} ${L+3} ${t+9} ${L} ${hy-3}Z" fill="${hc}"/>`,
+  topp:`<path d="M${L} ${hy-3}C${L-3} ${t-4} ${hx-8} ${t-15} ${hx+5} ${t-13}C${R+5} ${t-11} ${R+2} ${t+2} ${R} ${hy-3}C${R-3} ${t+9} ${L+3} ${t+9} ${L} ${hy-3}Z" fill="${hc}"/><path d="M${hx-6} ${t-8}C${hx} ${t-12} ${hx+8} ${t-9} ${hx+10} ${t-4}" stroke="${tint(hc,.25)}" stroke-width="1.6" fill="none"/>`}[f.style]||'';
+ const ink='#1d2326',mo='#7a2e2a',ny=hy+7;
+ const eyes=[-8,8].map(d=>`<circle cx="${hx+d}" cy="${hy}" r="2.4" fill="${ink}"/><circle cx="${hx+d+.8}" cy="${hy-.8}" r=".8" fill="#fff"/>`).join('');
+ const brows=[-1,1].map(sg=>`<path d="M${hx+sg*12} ${hy-7+f.tilt*sg*0}Q${hx+sg*8} ${hy-10.5-f.tilt} ${hx+sg*4} ${hy-7.5}" stroke="${f.style==='skallet'||f.hair==='#ececec'||f.hair==='#e6c77d'?shade(hc,.55):dk}" stroke-width="${f.brow.toFixed(1)}" stroke-linecap="round" fill="none"/>`).join('');
+ const nose={bue:`<path d="M${hx} ${hy+2}Q${hx-3.5} ${ny} ${hx+.5} ${ny+1}" stroke="${shade(sk,.72)}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`,rund:`<circle cx="${hx}" cy="${ny}" r="3.1" fill="${shade(sk,.86)}"/>`,spiss:`<path d="M${hx} ${hy+1}L${hx-3.5} ${ny+1}L${hx+1} ${ny+1.5}" stroke="${shade(sk,.72)}" stroke-width="1.6" fill="none" stroke-linejoin="round"/>`}[f.nose];
+ const my=hy+14,mouth={smil:`<path d="M${hx-7} ${my-1}Q${hx} ${my+5} ${hx+7} ${my-1}" stroke="${mo}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  glis:`<path d="M${hx-8} ${my-2}Q${hx} ${my+8} ${hx+8} ${my-2}Z" fill="${mo}"/><path d="M${hx-6.6} ${my-1.4}L${hx+6.6} ${my-1.4}Q${hx+5.6} ${my+1.4} ${hx} ${my+1.8}Q${hx-5.6} ${my+1.4} ${hx-6.6} ${my-1.4}Z" fill="#fff"/>`,
+  lurt:`<path d="M${hx-6} ${my+1}Q${hx+1} ${my+4} ${hx+7} ${my-3}" stroke="${mo}" stroke-width="2" fill="none" stroke-linecap="round"/>`}[f.mouth];
+ const beard={bart:`<path d="M${hx} ${my-4}C${hx-4} ${my-6} ${hx-9} ${my-5} ${hx-11} ${my-1}C${hx-9} ${my-3} ${hx-7} ${my-1.5} ${hx-5} ${my-2.2}C${hx-3} ${my-2.8} ${hx-1} ${my-3.2} ${hx} ${my-3}C${hx+1} ${my-3.2} ${hx+3} ${my-2.8} ${hx+5} ${my-2.2}C${hx+7} ${my-1.5} ${hx+9} ${my-3} ${hx+11} ${my-1}C${hx+9} ${my-5} ${hx+4} ${my-6} ${hx} ${my-4}Z" fill="${dk}"/>`,
+  skjegg:`<path d="M${hx-rx+.5} ${hy+2}C${hx-rx+1} ${hy+22} ${hx-7} ${hy+31} ${hx} ${hy+31}C${hx+7} ${hy+31} ${hx+rx-1} ${hy+22} ${hx+rx-.5} ${hy+2}C${hx+rx-4} ${hy+12} ${hx+8} ${hy+9} ${hx} ${hy+11}C${hx-8} ${hy+9} ${hx-rx+4} ${hy+12} ${hx-rx+.5} ${hy+2}Z" fill="${hc}"/>`,
+  fipp:`<path d="M${hx-4} ${my+5}Q${hx} ${my+13} ${hx+4} ${my+5}Q${hx} ${my+7} ${hx-4} ${my+5}Z" fill="${dk}"/>`}[f.beard]||'';
+ const gl={rund:`<g fill="#ffffff40" stroke="${ink}" stroke-width="1.7"><circle cx="${hx-8}" cy="${hy}" r="5.6"/><circle cx="${hx+8}" cy="${hy}" r="5.6"/></g><path d="M${hx-2.4} ${hy-.4}Q${hx} ${hy-2} ${hx+2.4} ${hy-.4}" stroke="${ink}" stroke-width="1.5" fill="none"/>`,
+  firkant:`<g fill="#ffffff40" stroke="${ink}" stroke-width="1.7"><rect x="${hx-14}" y="${hy-4.5}" width="11.5" height="9" rx="2"/><rect x="${hx+2.5}" y="${hy-4.5}" width="11.5" height="9" rx="2"/></g><path d="M${hx-2.5} ${hy-1}h5" stroke="${ink}" stroke-width="1.5"/>`,
+  stor:`<g fill="#ffffff33" stroke="${shade(c,.75)}" stroke-width="2.6"><circle cx="${hx-8.5}" cy="${hy}" r="7"/><circle cx="${hx+8.5}" cy="${hy}" r="7"/></g><path d="M${hx-1.6} ${hy-1}h3.2" stroke="${shade(c,.75)}" stroke-width="2.2"/>`}[f.glasses]||'';
+ const nk={slips:`<path d="M42 75L50 85L58 75Z" fill="#fff"/><path d="M48.6 80.5h2.8L53 92L50 96.5L47 92Z" fill="${shade(c,.55)}"/>`,
+  sløyfe:`<path d="M43 75L50 81L57 75Z" fill="#fff"/><path d="M43.5 78.5L50 81.5L43.5 84.5ZM56.5 78.5L50 81.5L56.5 84.5Z" fill="${ink}"/><circle cx="50" cy="81.5" r="1.6" fill="${ink}"/>`,
+  skjerf:`<path d="M39 75Q50 84 61 75L62 80Q50 89 38 80Z" fill="#e8a317"/><path d="M55 82L60 96L54 96L52 84Z" fill="#d18f0c"/>`,
+  krage:`<path d="M41 75Q50 83 59 75L60 78Q50 87 40 78Z" fill="${shade(c,.78)}"/>`}[f.neck];
+ const blush=f.blush?`<circle cx="${hx-11}" cy="${hy+8}" r="3.6" fill="#ff7b7b" opacity=".32"/><circle cx="${hx+11}" cy="${hy+8}" r="3.6" fill="#ff7b7b" opacity=".32"/>`:'';
+ const freck=f.freck?[[-12,5],[-10,7.5],[-13.5,7.8],[12,5],[10,7.5],[13.5,7.8]].map(([x,y])=>`<circle cx="${hx+x}" cy="${hy+y}" r=".75" fill="${shade(sk,.7)}"/>`).join(''):'';
+ const ear=f.ear?`<circle cx="${hx-rx-.5}" cy="${hy+8}" r="1.7" fill="#e8a317"/><circle cx="${hx+rx+.5}" cy="${hy+8}" r="1.7" fill="#e8a317"/>`:'';
+ const chain=o.chain?`<g class="pchain${o.drop?' drop':''}"><path d="M36.5 76Q50 96 63.5 76" fill="none" stroke="#e8a317" stroke-width="2.8" stroke-dasharray="2.8 1.6" stroke-linecap="round"/><circle cx="50" cy="91" r="5.8" fill="#e8a317" stroke="#9c6a00" stroke-width="1"/><path d="M47 91.4q1.5-1.4 3 0t3 0" stroke="#7a5200" stroke-width=".9" fill="none"/></g>`:'';
+ return `<svg class="portrait${o.cls?' '+o.cls:''}" width="${s}" height="${s}" viewBox="0 0 100 100" role="img" aria-label="${o.label||('Portrett av '+cname(seed,id))}"><defs><clipPath id="${uid}"><circle cx="50" cy="50" r="49"/></clipPath></defs><g clip-path="url(#${uid})"><rect width="100" height="100" fill="${tint(c,.8)}"/>${back}<ellipse cx="${hx-rx}" cy="${hy+2}" rx="3.6" ry="5.2" fill="${sk}"/><ellipse cx="${hx+rx}" cy="${hy+2}" rx="3.6" ry="5.2" fill="${sk}"/><path d="M44 ${hy+12}L44 78Q50 82 56 78L56 ${hy+12}Z" fill="${shade(sk,.9)}"/><path d="M12 101C14 84 27 77 40 75L60 75C73 77 86 84 88 101Z" fill="${c}"/>${nk}<ellipse cx="${hx}" cy="${hy}" rx="${rx}" ry="${ry}" fill="${sk}"/>${blush}${freck}${beard}${eyes}${brows}${nose}${f.beard==='bart'?mouth+beard:mouth}${gl}${front}${ear}${chain}</g></svg>`}
 
 
 const KEY='fjordvik-v3',CKEY='fjordvik-kort-v3',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -869,7 +939,7 @@ const cls=n=>n>0?'pos':n<0?'neg':'';
 const gen=id=>P[id].name+'s';
 const ptx=n=>n<0?'−'+Math.abs(n):String(n);
 const INS_COST=1;
-const PSITE={R:'https://rodt.no',SV:'https://www.sv.no',AP:'https://www.arbeiderpartiet.no',MDG:'https://www.mdg.no',SP:'https://www.senterpartiet.no',KRF:'https://krf.no',V:'https://www.venstre.no',H:'https://hoyre.no',FRP:'https://www.frp.no'};
+const PSITE={R:'https://roedt.no',SV:'https://www.sv.no',AP:'https://www.arbeiderpartiet.no',MDG:'https://www.mdg.no',SP:'https://www.senterpartiet.no',KRF:'https://krf.no',V:'https://www.venstre.no',H:'https://hoyre.no',FRP:'https://www.frp.no'};
 // Kode fra partikontoret når mobilene ikke er koblet til: gjelder ett parti i én sak
 function icode(seed,cid,id){const r=rng(seed*7919+CASES.findIndex(c=>c.id===cid)*131+PORDER.indexOf(id)*17+3);return String(1000+Math.floor(r()*9000))}
 const MEDAL=CHAIN();
@@ -899,6 +969,9 @@ const NET={mode:'off',code:null,ok:false,err:'',ls:[],fb:null,hb:null,_st:null,
  read(){try{return JSON.parse(localStorage.getItem(this.lkey(this.code))||'{}')}catch(e){return{}}},
  write(db){try{localStorage.setItem(this.lkey(this.code),JSON.stringify(db))}catch(e){}},
  full(p){return 'games/'+this.code+(p?'/'+p:'')},
+ // Nytt spill med koden: slett gamle data, men behold eieren av koden (games/<kode>/owner)
+ async reset(){if(this.mode==='firebase'){const r=this.fb.ref(this.full('')),sn=await r.once('value'),u={};sn.forEach(ch=>{if(ch.key!=='owner')u[ch.key]=null});if(Object.keys(u).length)await r.update(u);return}
+  if(this.mode==='local'){this.write({created:Date.now()});this.fire()}},
  set(p,v){v=v==null?null:JSON.parse(JSON.stringify(v));
   if(this.mode==='firebase')return this.fb.ref(this.full(p)).set(v).catch(e=>{this.err=e.message;netChanged()});
   if(this.mode==='local'){let db=this.read();if(!p)db={created:Date.now()};else setPath(db,p.split('/'),v);this.write(db);this.fire()}},
@@ -909,6 +982,25 @@ const NET={mode:'off',code:null,ok:false,err:'',ls:[],fb:null,hb:null,_st:null,
  one(l,db){const v=getPath(db,l.p.split('/'));const s=JSON.stringify(v);if(s!==l.last){l.last=s;l.cb(v==null?null:JSON.parse(s))}},
  presence(party,old){if(old)this.set('presence/'+old+'/'+DEV,null);const p='presence/'+party+'/'+DEV;const beat=()=>this.set(p,Date.now());beat();clearInterval(this.hb);this.hb=setInterval(beat,15000);
   if(this.mode==='firebase')this.fb.ref(this.full(p)).onDisconnect().remove()}};
+// Spillkoden må være ledig: Et spill eier koden sin (games/<kode>/owner). En kode er opptatt hvis et annet spill
+// har brukt den de siste 14 dagene. Eierskapet tas med en transaksjon, så to lærere aldri kan få samme kode samtidig.
+const CODE_HOLD=14*864e5,newSeed=()=>1000+Math.floor(Math.random()*9000);
+async function fbDb(){await loadFirebase();if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);if(!firebase.auth().currentUser)await firebase.auth().signInAnonymously();return firebase.database()}
+async function codeBusy(ck){const db=await fbDb(),[o,t]=await Promise.all([db.ref('games/'+ck+'/owner').once('value'),db.ref('games/'+ck+'/state/t').once('value')]),ow=o.val()||{};
+ if(ow.dev===DEV)return false;return Date.now()-Math.max(ow.t||0,t.val()||0)<CODE_HOLD}
+async function claimCode(ck){if(await codeBusy(ck))return false;const db=await fbDb();
+ const r=await db.ref('games/'+ck+'/owner').transaction(cur=>{if(cur&&cur.dev!==DEV&&Date.now()-(cur.t||0)<CODE_HOLD)return;return{dev:DEV,t:Date.now()}});return !!r.committed}
+// Oppsettskjermen sjekker at koden er ledig før læreren viser den til elevene
+const CC={key:'',st:''};
+function checkDraftCode(){if(!hasFB()||!draft||draft.net==='local')return;const ck=codeKey(fmtCode(draft.n,draft.seed));if(CC.key===ck)return;CC.key=ck;CC.st='';
+ codeBusy(ck).then(b=>{if(!draft||codeKey(fmtCode(draft.n,draft.seed))!==ck)return;if(b){draft.seed=newSeed();CC.key=''}else CC.st='ledig';if(S&&S.screen==='setup')render()},
+  ()=>{if(CC.key===ck){CC.st='ukjent';if(S&&S.screen==='setup')render()}})}
+// Start: ta eierskap til koden. Er den tatt, trekkes en ny kode.
+async function claimAndStart(){const old=fmtCode(draft.n,draft.seed),b=document.querySelector('[data-a=start]');if(b){b.disabled=true;b.textContent='Starter …'}let moved=false,ok=false;
+ for(let i=0;i<200;i++){try{ok=await claimCode(codeKey(fmtCode(draft.n,draft.seed)))}catch(e){ok=null}if(ok!==false)break;draft.seed=newSeed();moved=true}
+ // ok=null: fikk ikke kontakt med Firebase. Spillet starter, og tilkoblingsfeilen vises som før.
+ if(ok===false){if(b){b.disabled=false;b.textContent='Start spillet'}CC.key='';ask('Fant ingen ledig spillkode akkurat nå. Prøv igjen om litt.','OK',()=>{});return}
+ launchGame(moved?old:'')}
 function netChanged(){if(location.hash.startsWith('#parti'))liveCard();else patchNet()}
 // Lenke og QR-kode for elevene. Spillkoden ligger i lenken (#parti=41234), så elevene slipper å skrive den.
 const LNK='fjordvik-lenke';
@@ -1015,7 +1107,7 @@ function render(){if(location.hash.startsWith('#parti'))return renderCard();
  top.innerHTML=barHTML();
  if(S.screen==='election'){const e=S.elections[S.elections.length-1];app.innerHTML=`<div class="game"><section class="stage">${nightHTML()}</section><aside class="side">${sideHTML(S.ev<4?e.before.seats:e.seats,S.ev===4)}</aside></div>`;afterNight();runFX(app);patchNet();teacherSync();return}
  const main=S.screen==='case'?caseHTML():S.screen==='campaign'?campaignHTML():S.screen==='mayor'?mayorHTML():endHTML();
- app.innerHTML=`<div class="game"><section class="stage">${S.netErr?`<div class="banner bad">Klarte ikke å koble til: ${S.netErr.replace(/[<>&]/g,'')}. Spillet fortsetter, men du må registrere valgene selv.</div>`:''}${main}</section><aside class="side">${sideHTML()}</aside></div>`;
+ app.innerHTML=`<div class="game"><section class="stage">${S.codeMoved&&S.period===0&&S.idx===0&&S.phase==='intro'?`<div class="banner bad"><b>Spillkoden ${S.codeMoved} ble tatt av et annet spill i det samme øyeblikket.</b> Dette spillet har derfor fått koden <b>${S.code}</b>, med andre partier. Vis den nye QR-koden (knappen «QR-kode» øverst).</div>`:''}${S.netErr?`<div class="banner bad">Klarte ikke å koble til: ${S.netErr.replace(/[<>&]/g,'')}. Spillet fortsetter, men du må registrere valgene selv.</div>`:''}${main}</section><aside class="side">${sideHTML()}</aside></div>`;
  if((S.screen==='case'||S.screen==='mayor')&&S.phase==='negotiate')tick();runFX(app);patchNet();teacherSync()}
 
 function renderHome(){const saved=load(KEY);const can=saved&&saved.screen&&saved.screen!=='setup';
@@ -1041,29 +1133,29 @@ function renderSetup(){const g=setup(draft.n,draft.seed),st=startState(g.parties
  app.innerHTML=`<div class="stage"><div class="kick">Nytt spill</div><h2>Hvor mange partier er med?</h2>
  <div class="segn">${[3,4,5,6].map(n=>`<button data-a="n" data-n="${n}" aria-pressed="${n===draft.n}">${n}</button>`).join('')}</div>
  <p class="muted">Partiene trekkes slik at det blir størst mulig avstand mellom dem i sakene som skal behandles. Størrelsen bygger på hva som er vanlig i en mellomstor kommune, med tilfeldig variasjon fra spill til spill. Største parti har ordføreren når spillet starter.</p>
- <div class="cards">${g.parties.map(id=>`<div class="pcard" style="--pc:${P[id].color};--pf:${P[id].fg}"><header>${P[id].name}<span>${st.seats[id]} mandater</span></header><div class="body">${id===st.big?`<b class="mline">${MEDAL}Har ordføreren: ${cname(draft.seed,id)}</b>`:''}${P[id].desc}</div></div>`).join('')}</div>
+ <div class="cards">${g.parties.map(id=>`<div class="pcard" style="--pc:${P[id].color};--pf:${P[id].fg}"><header>${P[id].name}<span>${st.seats[id]} mandater</span></header><div class="body"><div class="candline">${portrait(draft.seed,id,{size:52,chain:id===st.big})}<span><b>${cname(draft.seed,id)}</b><br><span class="small muted">${id===st.big?'Har ordføreren':'Ordførerkandidat'}</span></span></div>${P[id].desc}</div></div>`).join('')}</div>
  <div class="actions"><button data-a="reroll">Trekk andre partier og saker</button></div>
  <h3 style="margin-top:28px">Hvordan skal gruppene stemme?</h3><div class="netmode">
  ${hasFB()?nb('firebase','Gruppene stemmer på mobilen','Valg, avtaletilbud og valgkamp registreres automatisk via Firebase.'):''}
  ${nb('off','Du registrerer valgene','Mobilene viser bare partikortet, og du trykker inn hva gruppene velger.')}
- ${nb('local','Testmodus på denne PC-en','Prøv spillet med elevvisningen i flere faner i samme nettleser.')}</div>
+ ${nb('local','Testmodus på denne PC-en','Prøv spillet med én testmobil per parti nederst på lærerskjermen.')}</div>
  ${hasFB()?'':'<p class="small muted">Skal gruppene stemme på egne mobiler, må spillet ligge på en egen nettside koblet til Firebase. Se veiledningen som fulgte med filene.</p>'}
  <div class="actions"><button class="btn" data-a="start">Start spillet</button></div>
  <h3 style="margin-top:28px">Slik åpner gruppene partikortet</h3>
  <p>Elevene skanner QR-koden under, eller åpner nettsiden, trykker <b>«Vi er en gruppe»</b> og skriver inn koden:</p>
- <div class="codebox"><span>Spillkode</span><b>${fmtCode(draft.n,draft.seed)}</b></div>
+ <div class="codebox"><span>Spillkode</span><b>${fmtCode(draft.n,draft.seed)}</b></div>${hasFB()&&draft.net!=='local'?`<p class="small muted">${CC.st==='ledig'?'Koden er ledig – ingen andre spill bruker den.':CC.st==='ukjent'?'Fikk ikke sjekket koden nå. Den sjekkes igjen når spillet starter.':'Sjekker at ingen andre spill bruker koden …'}</p>`:''}
  ${draft.net==='local'?'<p><b>Testmodus:</b> Når spillet starter, vises én elevmobil for hvert parti nederst på denne siden. Du styrer dem med musa, akkurat som elevene ville gjort på mobilen.</p>':''}
  <p class="muted small">QR-koden inneholder spillkoden, så elevene kommer rett til dette spillet. ${baseLink()?'Stemmer ikke adressen, kan du endre den her:':'Lim inn adressen til nettsiden der spillet ligger:'}</p>
  <div class="field"><input id="lnk" type="url" placeholder="https://…" value="${esc(baseLink())}" aria-label="Adressen til spillet"><button data-a="qr">${baseLink()?'Oppdater QR-kode':'Lag QR-kode'}</button></div><div id="qr"></div>
  ${baseLink()?`<p class="small" style="word-break:break-all">Lenke for elevene: ${esc(studentLink(baseLink(),fmtCode(draft.n,draft.seed)))}</p>`:''}<p class="small muted">Du kan også vise QR-koden under spillet med knappen «QR-kode» øverst.</p></div>`;
- if(baseLink())drawQR(document.getElementById('qr'),studentLink(baseLink(),fmtCode(draft.n,draft.seed)))}
+ if(baseLink())drawQR(document.getElementById('qr'),studentLink(baseLink(),fmtCode(draft.n,draft.seed)));checkDraftCode()}
 
 function curCase(){return C[S.cases[S.period*3+S.idx]]}
 function vlSideHTML(){if(S.period!==1||S.screen!=='case'||!Object.keys(S.vl||{}).length)return '';
  return `<div class="vlside"><b>Valgløftene</b>${S.parties.map(id=>{const v=vlOf(id),r=vlRes(id);return `<p>${dot(id)}<span>${v?`«${v.t}»`:'<i>Lovet ingenting</i>'}</span>${r?`<em class="${r==='kept'?'pos':'neg'}">${r==='kept'?'Holdt':'Brutt'}</em>`:''}</p>`}).join('')}</div>`}
 function sideHTML(seatsIn,seatsEmpty){const ids=S.parties,k=S.kassa,seats=seatsIn||S.seats,m=S.mayor;
  return `<div class="kassa"><span>Kommunekassa</span><b class="${k<0?'neg':''}">${mill(k)}</b></div>
- <div class="mayorbox">${MEDAL}<div><span>Ordfører${S.screen==='election'||S.screen==='mayor'&&S.phase!=='result'?' til nytt valg':''}</span><b>${S.names[m]}</b> <small>${P[m].name}</small>${S.vara&&P[S.vara]?`<span>Varaordfører: ${S.names[S.vara]} (${sh(S.vara)})</span>`:''}${(S.pos||[]).length>1?`<span>Posisjon: ${S.pos.map(i=>sh(i)).join(', ')}</span>`:''}</div></div>
+ <div class="mayorbox">${portrait(S.seed,m,{size:54,chain:1})}<div><span>Ordfører${S.screen==='election'||S.screen==='mayor'&&S.phase!=='result'?' til nytt valg':''}</span><b>${S.names[m]}</b> <small>${P[m].name}</small>${S.vara&&P[S.vara]?`<span>Varaordfører: ${S.names[S.vara]} (${sh(S.vara)})</span>`:''}${(S.pos||[]).length>1?`<span>Posisjon: ${S.pos.map(i=>sh(i)).join(', ')}</span>`:''}</div></div>
  ${vlSideHTML()}<h3 style="font-size:20px">Kommunestyret</h3>${hemi(seats,ids,seatsEmpty,S.screen==='election'?null:m)}<div class="plist">${ids.map(id=>{const mm=S.medlem[id],v=S.velger[id];
  return `<div class="prow">${dot(id,id===m)}<span class="nm">${P[id].name}</span><span class="st">${seatsEmpty?'…':seats[id]} mandater</span>
  <div class="meters"><span>Medlemmer</span><div class="meter" title="Medlemmenes tillit ${mm}"><i class="${mm<40?'lo':mm>=75?'hi':''}" style="width:${mm}%"></i></div><span>Velgere</span><div class="meter" title="Velgernes tillit ${v}"><i class="${v<40?'lo':v>=60?'hi':''}" style="width:${v}%"></i></div></div>
@@ -1096,7 +1188,7 @@ function innHTML(c){const m=S.mayor,k=S.inn,a=c.alts[ABC.indexOf(k)],fav=favOf(c
   :`Jeg følger ${gen(m)} politikk og innstiller på ${k}: ${a[0]}.`;
  const how=c.budget?'<b>Budsjettsak:</b> Alle forslagene stemmes over samtidig. Får ingen forslag 14 stemmer, stemmer kommunestyret på nytt over de to forslagene med flest stemmer. Budsjettet må vedtas.'
   :`<b>Voteringsorden:</b> ${S.order.map((x,i)=>`${i+1}. forslag ${x}`).join(' → ')}. Det mest ytterliggående forslaget voteres først, innstillingen til slutt. Det første forslaget som får 14 stemmer, er vedtatt. Får ingen forslag flertall, faller saken.`;
- return `<div class="say"><div class="who">${MEDAL}<b>Ordfører ${S.names[m]}</b><span>${P[m].name} · leder møtet</span></div><p>«${say}»</p><p class="small" style="margin:0">${how} Ordføreren har én stemme og stemmer for innstillingen. ${sh(m)}-gruppa har dermed ${g[m]} ${g[m]===1?'stemme':'stemmer'}.</p></div>`}
+ return `<div class="say"><div class="who">${portrait(S.seed,m,{size:60,chain:1})}<b>Ordfører ${S.names[m]}</b><span>${P[m].name} · leder møtet</span></div><p>«${say}»</p><p class="small" style="margin:0">${how} Ordføreren har én stemme og stemmer for innstillingen. ${sh(m)}-gruppa har dermed ${g[m]} ${g[m]===1?'stemme':'stemmer'}.</p></div>`}
 function pactsHTML(c){const ps=S.pacts.filter(p=>p.cid===c.id);if(!ps.length)return '';const can=['intro','negotiate'].includes(S.phase);
  return `<div class="banner ok"><b>Løfte brukt:</b> ${ps.map(p=>`${P[p.to].name} krever at ${P[p.from].name} stemmer for forslag ${p.k}.${can&&p.pid?` <button data-a="uncall" data-i="${p.pid}">Angre</button>`:''}`).join(' ')} Brytes løftet, koster det 2 kapital, 4 i velgertillit og 1 poeng.</div>`}
 function promHTML(){const ps=(S.promises||[]).filter(p=>!p.used);if(!ps.length||S.period<1)return '';
@@ -1131,7 +1223,7 @@ function planVoteHTML(c,head){const o=S.order,hide=!S.reveal,g=groupSeats(S.seat
  ${altsHTML(c,{compact:1,inn:S.inn})}
  <div class="plan"><div class="ph"><span>Parti</span>${o.map((k,i)=>`<span>${i+1}. votering: ${k}</span>`).join('')}</div>
  ${S.parties.map(id=>`<div class="pr"><span class="who">${dot(id)}<span>${P[id].name} <small>${g[id]} ${g[id]===1?'stemme':'stemmer'}</small></span>${online()?stat(id):''}</span>${o.map((k,i)=>`<span class="seg"><small class="rl">${i+1}. ${k}</small>${['y','n'].map(v=>`<button data-a="pv" data-p="${id}" data-k="${k}" data-v="${v}" aria-pressed="${!hide&&B(id)[k]===v}">${v==='y'?'For':'Mot'}</button>`).join('')}</span>`).join('')}</div>`).join('')}
- <div class="pr may"><span class="who">${MEDAL}<span>Ordfører ${S.names[S.mayor]} <small>1 stemme</small></span></span>${o.map((k,i)=>`<span class="mv"><small class="rl">${i+1}. ${k}</small>${k===S.inn?'For':'Mot'}</span>`).join('')}</div></div>
+ <div class="pr may"><span class="who">${portrait(S.seed,S.mayor,{size:34,chain:1,cls:'inl'})}<span>Ordfører ${S.names[S.mayor]} <small>1 stemme</small></span></span>${o.map((k,i)=>`<span class="mv"><small class="rl">${i+1}. ${k}</small>${k===S.inn?'For':'Mot'}</span>`).join('')}</div></div>
  ${pactsHTML(c)}
  ${online()?`<p class="lead" style="margin-top:4px"><b>${n} av ${S.parties.length}</b> partier har levert stemmeplanen. Stemmene holdes skjult til voteringen starter.</p>`:''}
  <div class="actions"><button class="btn" data-a="reveal" ${all?'':'disabled'}>Start voteringen</button>${online()?'<span class="small muted">Du kan trykke For eller Mot for å sette en stemme manuelt.</span>':''}</div>${dealsHTML()}`}
@@ -1150,7 +1242,7 @@ function budgetVoteHTML(c,head){const run=S.phase==='runoff',opts=run?S.runoff.p
  const stat=id=>!votes[id]?'<span class="vstat">Venter …</span>':S.manual[id]?'<span class="vstat ok">Satt av læreren</span>':S.fromPhone[id]?'<span class="vstat ok">Har stemt</span>':'<span class="vstat ok">Fra første runde</span>';
  return `${head}${run?`<p class="lead">Ingen forslag fikk 14 stemmer. Budsjettet må vedtas, så kommunestyret stemmer på nytt over de to forslagene som fikk flest stemmer: <b>${opts[0]}</b> og <b>${opts[1]}</b>.${S.runoff.tie?' Det sto likt om andreplassen, og ordføreren som møteleder bestemte hvilket forslag som ble med.':''}</p>`:`<p class="lead">Budsjettsak: ${online()?'Gruppene stemmer på mobilen.':'Registrer hva hvert parti stemmer.'} Alle forslagene stemmes over samtidig, og alle representantene i et parti stemmer likt.</p>`}
  ${altsHTML(c,{compact:1,pair:run?opts:null,inn:S.inn})}<div class="vote">${S.parties.map(id=>`<div class="vrow"><span class="who">${dot(id)}${P[id].name} <small>${g[id]} ${g[id]===1?'stemme':'stemmer'}</small>${online()?stat(id):''}</span><span class="seg">${opts.map(k=>`<button data-a="${run?'rv':'v'}" data-p="${id}" data-v="${k}" aria-pressed="${!hide&&votes[id]===k}" ${online()&&hide?'title="Sett stemmen manuelt"':''}>${k}</button>`).join('')}</span></div>`).join('')}
- <div class="vrow may"><span class="who">${MEDAL}Ordfører ${S.names[S.mayor]} <small>1 stemme</small></span><span class="mv">Stemmer ${mv}</span></div></div>
+ <div class="vrow may"><span class="who">${portrait(S.seed,S.mayor,{size:34,chain:1,cls:'inl'})}Ordfører ${S.names[S.mayor]} <small>1 stemme</small></span><span class="mv">Stemmer ${mv}</span></div></div>
  ${hide?`<p class="lead" style="margin-top:4px"><b>${n} av ${S.parties.length}</b> partier har stemt. Stemmene holdes skjult til alle har stemt.</p><div class="actions"><button class="btn" data-a="reveal" ${all?'':'disabled'}>Vis stemmene</button>${online()?'<span class="small muted">Du kan trykke A, B eller C for å sette en stemme manuelt.</span>':''}</div>`:
  `<div class="tally">${opts.map(k=>`<div class="trow"><span>${k}</span><div class="tbar"><i class="${t[k]>=MAJ?'maj':''}" data-w="${t[k]/SEATS*100}" style="width:${ANIM?0:t[k]/SEATS*100}%"></i><u style="left:${MAJ/SEATS*100}%"></u></div><span class="n">${t[k]}</span></div>`).join('')}</div>
  <p class="majnote"><b>|</b> 14 stemmer gir flertall</p><div class="actions"><button class="btn" data-a="${run?'regrun':'reg'}" ${all?'':'disabled'}>Registrer avstemningen</button></div>`}${run?'':dealsHTML()}`}
@@ -1252,7 +1344,7 @@ function mayorHTML(){const m=S.m,ph=S.phase,fin=m.e>=2,cs=cands(),head=`<div cla
  if(ph==='intro'||ph==='negotiate'){const seated=S.parties.filter(i=>S.seats[i]>0);
   return `${sceneBanner(radhusScene(),ph==='negotiate'?{small:1}:{})}${head}${ph==='negotiate'?`<div class="timer" id="tm">4:00</div><div class="actions" style="margin-top:0"><button data-a="tgo" id="tgo">Pause</button><button data-a="tadd">+1 minutt</button></div>`:''}
   <p class="lead">Det nye kommunestyret møtes for første gang, og første sak er valg av ordfører. ${P[m.big].name} er største parti og stiller ${S.names[m.big]} som kandidat. ${fin?'Vinneren blir ordfører i neste periode.':'Vinneren leder kommunestyret i periode 2.'} Vil noen utfordre?</p>
-  <div class="cands">${seated.map(id=>{const on=id===m.big||!!m.cands[id],big=id===m.big,inner=`<span class="pn">${dot(id)}${P[id].name}</span><b>${S.names[id]}</b><span class="s">${S.seats[id]} mandater · ${big?'største parti – alltid kandidat':on?'stiller som kandidat':'stiller ikke kandidat'}</span>`;
+  <div class="cands">${seated.map(id=>{const on=id===m.big||!!m.cands[id],big=id===m.big,inner=`${portrait(S.seed,id,{size:64,chain:id===S.mayor})}<span class="pn">${dot(id)}${P[id].name}</span><b>${S.names[id]}</b><span class="s">${S.seats[id]} mandater · ${big?'største parti – alltid kandidat':on?'stiller som kandidat':'stiller ikke kandidat'}</span>`;
    return big?`<div class="cand on">${inner}</div>`:`<button class="cand" data-a="tcand" data-p="${id}" aria-pressed="${on}">${inner}</button>`}).join('')}</div>
   ${proconHTML(fin)}
   <div class="fact"><b>Visste du?</b><span>Ordføreren velges av det nye kommunestyret i det konstituerende møtet. Den som får mer enn halvparten av stemmene, er valgt. Får ingen det, holdes en ny avstemning, og da vinner den med flest stemmer. Står det likt, avgjøres valget ved loddtrekning.</span></div>
@@ -1264,7 +1356,7 @@ function mayorVoteHTML(head){const m=S.m,cs=cands(),votes=m.votes,hide=!S.reveal
  const stat=id=>!votes[id]?'<span class="vstat">Venter …</span>':S.manual[id]?'<span class="vstat ok">Satt av læreren</span>':S.fromPhone[id]?'<span class="vstat ok">Har stemt</span>':'<span class="vstat ok">Fra første avstemning</span>';
  const r1=r2&&m.rounds[0]?`<p class="small muted">1. avstemning: ${Object.entries(m.rounds[0].t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${sh(k)} ${v}`).join(' · ')}</p>`:'';
  return `${head}${r1}<p class="lead">${r2?'Ingen fikk mer enn halvparten av stemmene. Nå holdes en ny avstemning, og den som får flest stemmer, er valgt. Står det likt, blir det loddtrekning.':`${online()?'Gruppene stemmer på mobilen.':'Registrer hvem hvert parti stemmer på.'} Alle representantene i et parti stemmer likt. Den som får mer enn halvparten av stemmene (14), er valgt.`}</p>
- <div class="cands small2">${cs.map(k=>`<div class="cand on"><span class="pn">${dot(k)}${P[k].name}</span><b>${S.names[k]}</b></div>`).join('')}</div>
+ <div class="cands small2">${cs.map(k=>`<div class="cand on">${portrait(S.seed,k,{size:52})}<span class="pn">${dot(k)}${P[k].name}</span><b>${S.names[k]}</b></div>`).join('')}</div>
  <div class="vote">${need.map(id=>`<div class="vrow"><span class="who">${dot(id)}${P[id].name} <small>${S.seats[id]} stemmer</small>${online()?stat(id):''}</span><span class="seg">${cs.map(k=>`<button data-a="mv" data-p="${id}" data-v="${k}" aria-pressed="${!hide&&votes[id]===k}" title="${S.names[k]}">${sh(k)}</button>`).join('')}</span></div>`).join('')}</div>
  ${hide?`<p class="lead" style="margin-top:4px"><b>${n} av ${need.length}</b> partier har stemt. Stemmene holdes skjult til alle har stemt.</p><div class="actions"><button class="btn" data-a="reveal" ${all?'':'disabled'}>Vis stemmene</button></div>`
  :`<div class="tally wide">${cs.map(k=>`<div class="trow"><span>${sh(k)}</span><div class="tbar"><i class="${(t[k]||0)>=MAJ?'maj':''}" data-w="${(t[k]||0)/SEATS*100}" style="width:${ANIM?0:(t[k]||0)/SEATS*100}%"></i>${r2?'':`<u style="left:${MAJ/SEATS*100}%"></u>`}</div><span class="n">${t[k]||0}</span></div>`).join('')}</div>
@@ -1276,7 +1368,7 @@ function varaHTML(){const m=S.m,w=m.winner,o=m.vopts||[];
 function mayorResultHTML(head){const m=S.m,w=m.winner,rs=m.rounds,fin=m.e>=2,need=!m.vara&&(m.vopts||[]).length,anim=fxOnce('m'+m.e);
  if(anim)FXQ.push(r=>burst(r.querySelector('.sceneban'),['#e8a317','#ffd36b',P[w].color,'#fff'],44));
  const how=!rs.length?'uten motkandidat':m.lots?'ved loddtrekning':rs.length===2?'i andre avstemning':'i første avstemning';
- return `${sceneBanner(radhusScene(),{cls:'mres',extra:CHAIN('bigchain'+(anim?' drop':''))})}${head}<div class="verdict gold"><div class="k">Valgt ${how}${rs.length?` – ${rs[rs.length-1].t[w]||0} av 27 stemmer`:''}</div><h3>${S.names[w]} (${P[w].name}) er ny ordfører!</h3><p>${P[w].name} får ${MAYOR_PTS} poeng i sluttresultatet. ${fin?'Ordføreren leder Fjordvik i neste periode.':'Ordføreren leder kommunestyret i periode 2.'}</p></div>
+ return `${sceneBanner(radhusScene(),{cls:'mres',extra:`<div class="mayorpic">${portrait(S.seed,w,{size:150,chain:1,drop:anim})}</div>`})}${head}<div class="verdict gold"><div class="k">Valgt ${how}${rs.length?` – ${rs[rs.length-1].t[w]||0} av 27 stemmer`:''}</div><h3>${S.names[w]} (${P[w].name}) er ny ordfører!</h3><p>${P[w].name} får ${MAYOR_PTS} poeng i sluttresultatet. ${fin?'Ordføreren leder Fjordvik i neste periode.':'Ordføreren leder kommunestyret i periode 2.'}</p></div>
  ${rs.map((r,i)=>`<p class="small muted">${rs.length>1?(i+1)+'. avstemning: ':'Stemmer: '}${Object.entries(r.t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${sh(k)} ${v}`).join(' · ')}</p>`).join('')}
  ${m.breach.length?`<div class="banner bad"><b>Avtalebrudd:</b> ${m.breach.map(id=>P[id].name).join(', ')} stemte ikke som avtalt og mister 2 kapital${fin?'':', 4 i velgertillit'} og 1 poeng.</div>`:''}
  <div class="banner ok"><b>Posisjonen: ${(m.pos||[w]).map(i=>P[i].name).join(', ')}</b>${(m.pos||[]).length>1?(fin?` – støttepartiene får +${POS_PTS} poeng hver.`:' – ordføreren tar hensyn til deres syn i innstillingene i periode 2.'):' – ingen andre partier stemte på ordføreren.'}</div>${varaHTML()}
@@ -1311,7 +1403,7 @@ function endHTML(){const r=ranking(),win=r[0],m=S.mayor,sc=Object.fromEntries(r.
  <ol class="rank">${r.map((id,i)=>{const s=sc[id],t=tie(i);return `<li class="rk${i===0?' win':''}" style="--pc:${P[id].color}"><div class="rh"><span class="pl">${i+1}.</span><span class="pn">${P[id].name}</span><span class="pt">${ptx(s.tot)} poeng</span></div>
   <div class="calc"><span>Gjennomslag i ${s.gn} ${s.gn===1?'sak':'saker'}: <b>${s.gj?'+'+s.gj:'0'}</b></span><span>Ordførervalg: ${s.mw?s.mw+' vunnet':'ingen vunnet'} <b>${s.mp?'+'+s.mp:'0'}</b></span>${s.vw?`<span>Varaordfører: <b>+${s.vp}</b></span>`:''}${s.pw?`<span>Posisjon etter siste valg: <b>+${s.pp}</b></span>`:''}${s.vlr?`<span>Valgløfte ${s.vlr==='kept'?'holdt':'brutt'}: <b>${sign(s.vlp)}</b></span>`:''}<span>Mandater ${S.startSeats[id]} → ${S.seats[id]}: <b>${sign(s.ds)}</b></span>${s.br?`<span>Avtalebrudd: <b>−${s.br}</b></span>`:''}<span>Sum: <b>${ptx(s.tot)}</b></span></div>
   <ul class="why">${whyRank(id).map(x=>`<li>${x}</li>`).join('')}${t?`<li><i>${t}</i></li>`:''}</ul></li>`}).join('')}</ol>
- <div class="say"><div class="who">${MEDAL}<b>Ordfører i neste periode: ${S.names[m]}</b><span>${P[m].name}</span></div></div>
+ <div class="say"><div class="who">${portrait(S.seed,m,{size:68,chain:1})}<b>Ordfører i neste periode: ${S.names[m]}</b><span>${P[m].name}</span></div></div>
  <p>Valgdeltakelse: ${[S.turnout0,...S.elections.map(e=>e.turnout)].map(pct).join(' → ')}<br>Ordførere: ${[S.mayor0,...S.mhist.map(x=>x.winner)].map(x=>sh(x)).join(' → ')}<br>Kommunekassa til slutt: ${mill(S.kassa)}</p>
  <h3 style="margin-top:24px">Vedtakene i Fjordvik</h3><ol class="tips">${S.history.map(h=>{const c=C[h.cid];return `<li><b>${c.title}</b> – ${h.adopted?h.adopted+': '+c.alts[ABC.indexOf(h.adopted)][0]:'saken falt, ingen vedtak'}</li>`}).join('')}</ol>
  <h3 style="margin-top:24px">Refleksjon i klassen</h3><ol class="tips"><li>Når er det riktig å inngå et kompromiss, og når bør et parti stå fast?</li><li>Hvor godt kjente dere partiet deres? Hvordan fant dere ut hva partiet mente?</li><li>Hvor mye makt har ordføreren? Hva betydde innstillingen og voteringsrekkefølgen i sakene dere spilte?</li><li>Hva var det verdt å få ordføreren – og hva måtte dere gi for det? Ligner det på ekte forhandlinger etter et valg?</li><li>Var det greit å bytte støtte mot kapital? Hva skjer med tilliten når et parti stemmer mot sitt eget program?</li><li>Hvorfor stemmer bare rundt 6 av 10 ved kommunevalg? Hva kan få flere til å stemme?</li></ol>
@@ -1359,7 +1451,7 @@ const vlOf=id=>{const v=((S&&S.vl)||{})[id];return v&&!v.none?v:null};
 const vlRes=id=>S.history.map(h=>(h.vl||{})[id]).find(Boolean)||'';
 // Valg 2: velgerne husker valgløftene. Et brutt løfte gjør at velgere bytter parti (velgertillit) og at egne velgere blir hjemme (mobilisering).
 // For å vise hva løftet betydde, regnes valget også ut uten løfteeffekten – med samme vær og tilfeldigheter.
-const VL_ELV=-10,VL_ELM=-0.05;
+const VL_ELV=-2,VL_ELM=-0.04;
 function vlElection(ids,noise,weather){const out={},rs=Object.fromEntries(ids.map(i=>[i,vlRes(i)]));if(!ids.some(i=>rs[i]))return out;
  for(const i of ids)if(rs[i]==='broken'){S.velger[i]=clamp(S.velger[i]+VL_ELV);noise[i]+=VL_ELM}
  const real=election(S,ids,{noise,weather});
@@ -1369,7 +1461,7 @@ function vlElection(ids,noise,weather){const out={},rs=Object.fromEntries(ids.ma
  return out}
 const ca=n=>num(Math.max(10,Math.round(Math.abs(n)/10)*10));
 const mand=n=>`${n} ${n===1?'mandat':'mandater'}`;
-function elect(){const ids=S.parties,noise={},vlD=S.period===0?applyVL():null;for(const i of ids)noise[i]=Math.random()*0.06-0.03;const wi=Math.floor(Math.random()*3);
+function elect(){const ids=S.parties,noise={},vlD=S.period===0?applyVL():null;for(const i of ids)noise[i]=Math.random()*0.09-0.045;const wi=Math.floor(Math.random()*3);
  const before={shares:{...S.shares},seats:{...S.seats},turnout:S.elections.length?S.elections[S.elections.length-1].turnout:S.turnout0};
  const vx=S.period===1?vlElection(ids,noise,WEATHER[wi][1]):{};
  const r=election(S,ids,{noise,weather:WEATHER[wi][1]}),why={},dev={},rb=S.robek&&S.robek.period===S.period?S.robek:null;
@@ -1461,7 +1553,7 @@ function caseLive(st,g,me,names,pk){const c=C[st.cid],r=c.p[me],order=st.order||
   <div class="bigv">${pair.map(k=>{const i=ABC.indexOf(k),a=c.alts[i];return `<button data-a="sv" data-v="${k}" aria-pressed="${SL.myVote===k}"><span><b class="k">${k}</b> · <b>${a[0]}</b></span><span><span class="money ${cls(a[3])}">Kassa ${mill(a[3])}</span>${(st.kassa||0)+a[3]<0?' <span class="small neg"><b>underskudd</b></span>':''}${ins?' '+badge(r[i]):''}</span>${ins?fxHTML(c.id,me,k,poll):''}</button>`}).join('')}</div>${ins?'':officeLive(st,c,me,pk,ins,1)}${offersHTML(st,me,pk,names,1)}</div>`}
  const seq=st.mode==='plan'&&order.length===3,ord=seq?order:ABC;
  const alts=`<div class="alist">${ord.map((k,n)=>{const i=ABC.indexOf(k),a=c.alts[i];return `<div><b class="k">${k}</b><div>${seq?`<span class="vno">${n+1}. votering</span><br>`:''}<b>${a[0]}</b>${ins?' '+badge(r[i]):''}<br><span class="small">${a[1]}</span>${(st.kassa||0)+a[3]<0?`<br><span class="small neg"><b>Gir underskudd i kassa</b></span>`:''}</div><span class="money ${cls(a[3])}">Kassa ${mill(a[3])}</span></div>`}).join('')}</div>`;
- const inn=st.inn&&P[st.mayor]?`<p class="small" style="margin:0">${MEDAL} Ordfører ${names[st.mayor]} (${sh(st.mayor)}) innstiller på <b>${st.inn}</b>.${st.mode==='plan'&&order.length?` Rekkefølge i voteringen: <b>${order.join(' → ')}</b>.`:' Budsjettsak: alle forslagene stemmes over samtidig.'}</p>`:'';
+ const inn=st.inn&&P[st.mayor]?`<p class="small" style="margin:0">${portrait(parseCode(st.code).seed,st.mayor,{size:30,chain:1,cls:'inl'})}Ordfører ${names[st.mayor]} (${sh(st.mayor)}) innstiller på <b>${st.inn}</b>.${st.mode==='plan'&&order.length?` Rekkefølge i voteringen: <b>${order.join(' → ')}</b>.`:' Budsjettsak: alle forslagene stemmes over samtidig.'}</p>`:'';
  return `<div class="live">${sceneBanner(sceneHTML(c.id),{small:1})}${head}${ph==='intro'?`<p class="small" style="margin:0">${c.intro}</p>`:`<details class="about"><summary>Om saken</summary><p class="small" style="margin:6px 0 0">${c.intro}</p></details>`}${phoneHaunt(st,c,me)}${alts}${inn}${officeLive(st,c,me,pk,ins)}${promLive(st,me)}${pactsLive(st,me)}${ph==='negotiate'?offersHTML(st,me,pk,names):''}</div>`}
 function varaLive(st,me,names){const R=st.mres||{},w=R.winner,pos=R.pos||[],o=R.vopts||[];let s='';
  if(pos.includes(me)&&me!==w)s+=`<p class="pact ok">Dere er i posisjonen${st.fin?` og får ${POS_PTS} poeng`:'. Ordføreren tar hensyn til deres syn i innstillingene'}.</p>`;else if(!pos.includes(me))s+=`<p class="pact">Dere er i opposisjonen.</p>`;
@@ -1472,13 +1564,13 @@ function varaLive(st,me,names){const R=st.mres||{},w=R.winner,pos=R.pos||[],o=R.
 function mayorLive(st,me,names,pk){const cs=st.cands||[],big=st.big,isC=cs.includes(me),seats=st.seats||{},seated=(seats[me]||0)>0;
  const head=`<div class="kick" style="margin:0">Konstituerende møte${st.fin?' · siste ordførervalg':''}</div><h3>Hvem blir ordfører?</h3><div class="meta"><span>Kapital: <b>${pk}</b></span><span>Mandater: <b>${seats[me]||0}</b></span></div>`;
  if(st.phase==='result'&&st.mres){const R=st.mres,w=R.winner,myP=(R.proms||[]).filter(p=>p.from===me||p.to===me);
-  return `<div class="live">${sceneBanner(radhusScene(),{small:1,extra:CHAIN('bigchain')})}${head}<div class="verdict gold" style="margin:0"><div class="k">${R.lots?'Avgjort ved loddtrekning':'Ordførervalget er avgjort'}</div><h3>${names[w]} (${P[w].name}) er ny ordfører!</h3></div>${w===me?`<p style="margin:0"><b>Gratulerer!</b> Dere får ${MAYOR_PTS} poeng.</p>`:''}${varaLive(st,me,names)}${(R.breach||[]).includes(me)?'<p class="neg" style="margin:0"><b>Avtalebrudd: Dere stemte ikke som avtalt.</b></p>':''}
+  return `<div class="live">${sceneBanner(radhusScene(),{small:1,extra:`<div class="mayorpic">${portrait(parseCode(st.code).seed,w,{size:80,chain:1})}</div>`})}${head}<div class="verdict gold" style="margin:0"><div class="k">${R.lots?'Avgjort ved loddtrekning':'Ordførervalget er avgjort'}</div><h3>${names[w]} (${P[w].name}) er ny ordfører!</h3></div>${w===me?`<p style="margin:0"><b>Gratulerer!</b> Dere får ${MAYOR_PTS} poeng.</p>`:''}${varaLive(st,me,names)}${(R.breach||[]).includes(me)?'<p class="neg" style="margin:0"><b>Avtalebrudd: Dere stemte ikke som avtalt.</b></p>':''}
   ${myP.map(p=>p.to===me?`<p class="pact ok">Dere har et løfte fra ${P[p.from].name}: I én sak i periode 2 kan dere kreve at de stemmer for et forslag dere velger.</p>`:`<p class="pact">Dere har lovet ${P[p.to].name} støtte i én sak i periode 2. De bestemmer hvilken.</p>`).join('')}</div>`}
  if(st.phase==='vote'){if(!seated)return `<div class="live">${head}<p style="margin:0">Dere har ingen representanter i kommunestyret og kan ikke stemme.</p></div>`;
   if(!st.voteOpen)return `<div class="live">${head}<p style="margin:0"><b>Stemmene telles.</b> Følg med på storskjermen.</p></div>`;
   return `<div class="live">${head}<p style="margin:0"><b>${st.mround===2?'Ny avstemning! Den med flest stemmer vinner.':'Stem nå.'}</b> ${SL.myVote&&names[SL.myVote]?`Registrert: <b>${names[SL.myVote]}</b>. Dere kan endre til læreren viser stemmene.`:'Trykk på kandidaten dere stemmer på.'}</p>
-  <div class="bigv">${cs.map(k=>`<button data-a="smv" data-p="${k}" aria-pressed="${SL.myVote===k}"><span>${dot(k)} <b>${names[k]}</b></span><span class="small">${P[k].name} · ${seats[k]} mandater</span></button>`).join('')}</div>${offersHTML(st,me,pk,names,1)}</div>`}
- return `<div class="live">${head}<div class="clist">${cs.map(k=>`<div>${dot(k)} <b>${names[k]}</b> (${sh(k)})${k===big?' – største parti':''}</div>`).join('')}</div>
+  <div class="bigv">${cs.map(k=>`<button data-a="smv" data-p="${k}" aria-pressed="${SL.myVote===k}"><span>${portrait(parseCode(st.code).seed,k,{size:40,cls:'inl'})}<b>${names[k]}</b></span><span class="small">${P[k].name} · ${seats[k]} mandater</span></button>`).join('')}</div>${offersHTML(st,me,pk,names,1)}</div>`}
+ return `<div class="live">${head}<div class="clist">${cs.map(k=>`<div>${portrait(parseCode(st.code).seed,k,{size:40,cls:'inl'})}<b>${names[k]}</b> (${sh(k)})${k===big?' – største parti':''}</div>`).join('')}</div>
  ${seated&&me!==big?`<button class="${isC?'':'btn'}" data-a="scand">${isC?'Trekk kandidaten vår':`Still ${names[me]} som kandidat`}</button>`:''}
  <p class="small" style="margin:0">Mer enn halvparten av stemmene (14) vinner. Ordføreren gir ${MAYOR_PTS} poeng${st.fin?'':', makt og kapital – men også mer ansvar'}. Partiene som stemmer på vinneren, blir posisjon${st.fin?` og får ${POS_PTS} poeng`:''}, og én av dem blir varaordfører (+${VARA_PTS} poeng).</p>${offersHTML(st,me,pk,names)}</div>`}
 // Mobilen: velg valgløfte i den første valgkampen
@@ -1494,7 +1586,7 @@ function phoneHaunt(st,c,me,short){const v=(st.vl||{})[me];if(!v||v.none||st.per
 function liveHTML(){const pc=CS.code&&parseCode(CS.code);if(!pc||!CS.party)return '';const ck=codeKey(CS.code),mode=cardMode(ck),me=CS.party,g=setup(pc.n,pc.seed);
  if(mode==='off')return offHTML(g,me);
  if(NET.err)return `<div class="live"><b>Ingen tilkobling.</b><p class="small" style="margin:0">${esc(NET.err)}. Si fra til læreren.</p></div>`;
- const st=SL.state;if(!st||st.code!==CS.code)return `<div class="live"><b>Venter på læreren …</b><p class="small muted" style="margin:0">Spillet starter når læreren åpner det.</p>${aboutHTML(me)}<button data-a="cc">Bytt spillkode</button></div>`;
+ const st=SL.state;if(st&&st.code===CS.code&&st.screen==='off')return offHTML(g,me);if(!st||st.code!==CS.code)return `<div class="live"><b>Venter på læreren …</b><p class="small muted" style="margin:0">Spillet starter når læreren åpner det.</p>${aboutHTML(me)}<button data-a="cc">Bytt spillkode</button></div>`;
  const names=Object.fromEntries(g.parties.map(i=>[i,cname(pc.seed,i)])),pk=(st.pk||{})[me]||0;
  if(st.screen==='case'&&C[st.cid])return caseLive(st,g,me,names,pk);
  if(st.screen==='mayor')return mayorLive(st,me,names,pk);
@@ -1532,7 +1624,12 @@ function togglePhones(on){let el=document.getElementById('phones');if(!on||!S||S
  el=document.createElement('section');el.id='phones';el.dataset.code=S.code;const base=location.href.split('#')[0],dg=S.code.replace('-','');
  el.innerHTML=`<div class="phhead"><h2>Testmobiler</h2><p class="small muted">Én elevmobil per parti, koblet til spillet over. Rull sidelengs for å se alle.</p></div><div class="phrow">${S.parties.map(id=>`<figure><figcaption>${chip(id)}</figcaption><iframe title="Elevmobil for ${P[id].name}" src="${base}#parti=${dg}&t=${id}"></iframe></figure>`).join('')}</div>`;
  app.after(el)}
-function goTeacher(){togglePhones(false);draft={n:4,seed:1000+Math.floor(Math.random()*9000),net:hasFB()?'firebase':'off'};S={screen:'setup'};render()}
+function launchGame(moved){newGame(draft.n,draft.seed,draft.net);if(moved)S.codeMoved=moved;
+ if(S.net==='off'){if(hasFB())offStub();save();render();window.scrollTo({top:0});return}
+ TS.clear();render();window.scrollTo({top:0});NET.start(codeKey(S.code),S.net).then(async ok=>{if(!ok){S.netErr=NET.err||'Ukjent feil';S.net='off'}else{try{await NET.reset()}catch(e){}S.netErr=''}save();TS.clear();if(S.net==='local')togglePhones(true);render()})}
+// «Du registrerer valgene» på en nettside med Firebase: mobilene viser partikortet uten stemmeknapper
+function offStub(){const ck=codeKey(S.code),code=S.code;fbDb().then(db=>db.ref('games/'+ck+'/state').set({code,screen:'off',t:Date.now()})).catch(()=>{})}
+function goTeacher(){togglePhones(false);CC.key='';draft={n:4,seed:newSeed(),net:hasFB()?'firebase':'off'};S={screen:'setup'};render()}
 const STUDENT=['sv','spv','smv','scand','sins','scall','svara','odv','odto','odn','odc','odp','osend','oacc','odec','owd','cm','cready','cvl'];
 function studentAct(a,d){const st=SL.state,me=CS.party;if(!st||!me)return;const ok=st.offerKey||st.caseKey,may=st.screen==='mayor';
  switch(a){
@@ -1566,8 +1663,8 @@ function act(a,d){
  case 'card':location.hash='parti';return;
  case 'n':draft.n=+d.n;break;
  case 'net':draft.net=d.m;break;
- case 'reroll':draft.seed=1000+Math.floor(Math.random()*9000);break;
- case 'start':newGame(draft.n,draft.seed,draft.net);if(S.net!=='off'){TS.clear();render();NET.start(codeKey(S.code),S.net).then(ok=>{if(!ok){S.netErr=NET.err||'Ukjent feil';S.net='off'}else{NET.set('',null);S.netErr=''}save();TS.clear();if(S.net==='local')togglePhones(true);render()});return}break;
+ case 'reroll':draft.seed=newSeed();break;
+ case 'start':if(hasFB()&&draft.net!=='local'){claimAndStart();return}launchGame('');return;
  case 'qr':{const v=(document.getElementById('lnk').value||'').trim(),box=document.getElementById('qr');if(!/^https:\/\//.test(v)){box.textContent='Adressen må begynne med https://';return}store(LNK,v.split('#')[0]);break}
  case 'phones':togglePhones(!PH.on);if(PH.on){render();const el=document.getElementById('phones');if(el)el.scrollIntoView({behavior:RM?'auto':'smooth'});return}break;
  case 'showqr':{const l=baseLink(),o=document.createElement('div');o.className='overlay';o.innerHTML=`<div class="box qrbox" role="dialog" aria-modal="true"><b>Spillkode ${S.code}</b>${l?`<div id="qrbig"></div><p class="small" style="word-break:break-all;margin:0">${esc(studentLink(l,S.code))}</p>`:'<p class="small" style="margin:0">Legg inn adressen til spillet når du starter et nytt spill, så vises QR-koden her.</p>'}<div class="actions" style="margin:0"><button class="btn" data-a="qrclose">Lukk</button></div></div>`;document.body.appendChild(o);if(l)drawQR(o.querySelector('#qrbig'),studentLink(l,S.code),260);return}
