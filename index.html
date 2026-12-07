@@ -344,6 +344,8 @@ details.about summary{cursor:pointer;font-weight:600;font-size:15px}
 .rk .why{margin:0;padding-left:1.1em;font-size:15px}.rk .why li{margin:3px 0}
 .mini{margin:0;padding-left:1.3em}.mini li.me{font-weight:700}
 details.rel{margin-top:12px}
+.linkbtn{background:none;border:0;padding:0;min-height:0;color:var(--fjord2);text-decoration:underline;font:inherit;cursor:pointer}
+.qrbox{text-align:center;justify-items:center}.qrbox #qrbig{background:#fff;padding:12px;border-radius:12px}
 .cap .ptsl{margin-left:10px;font-size:13px;color:var(--muted)}.cap .ptsl b{color:var(--ink)}
 </style>
 <script>window.FIREBASE_CONFIG=window.FIREBASE_CONFIG||null</script>
@@ -683,7 +685,13 @@ const NET={mode:'off',code:null,ok:false,err:'',ls:[],fb:null,hb:null,_st:null,
  one(l,db){const v=getPath(db,l.p.split('/'));const s=JSON.stringify(v);if(s!==l.last){l.last=s;l.cb(v==null?null:JSON.parse(s))}},
  presence(party,old){if(old)this.set('presence/'+old+'/'+DEV,null);const p='presence/'+party+'/'+DEV;const beat=()=>this.set(p,Date.now());beat();clearInterval(this.hb);this.hb=setInterval(beat,15000);
   if(this.mode==='firebase')this.fb.ref(this.full(p)).onDisconnect().remove()}};
-function netChanged(){if(location.hash==='#parti')liveCard();else patchNet()}
+function netChanged(){if(location.hash.startsWith('#parti'))liveCard();else patchNet()}
+// Lenke og QR-kode for elevene. Spillkoden ligger i lenken (#parti=41234), så elevene slipper å skrive den.
+const LNK='fjordvik-lenke';
+function baseLink(){const s=load(LNK);if(s)return s;if(hasFB()&&/^https:/.test(location.href))return location.href.split('#')[0];return ''}
+const studentLink=(link,code)=>link.split('#')[0]+'#parti='+codeKey(code);
+function drawQR(box,text,size){if(!box)return;const mk=()=>{box.innerHTML='';try{new QRCode(box,{text,width:size||200,height:size||200})}catch(e){box.textContent='Klarte ikke å lage QR-kode.'}};
+ if(window.QRCode)mk();else loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').then(mk,()=>{box.textContent='QR-koden kunne ikke lastes. Del lenken direkte.'})}
 function makeSubs(){const R={};return{sub(name,path,cb){if(R[name]&&R[name].path===path)return;if(R[name])R[name].l.off();R[name]={path};R[name].l=NET.on(path,cb)},clear(){for(const k in R)R[k].l&&R[k].l.off();for(const k in R)delete R[k]}}}
 const TS=makeSubs(),CSUB=makeSubs();
 const online=()=>!!(S&&S.net&&S.net!=='off'&&NET.mode!=='off');
@@ -774,9 +782,9 @@ function hemi(seats,ids,empty,mayor){const rows=[[64,7],[96,9],[128,11]],pts=[];
 
 function heroHTML(){return `<div class="hero">${LAND}<div class="txt"><h1>Kommunestyret i Fjordvik</h1><p>Et forhandlingsspill om lokalpolitikk for 3–6 partier. Forhandle, hold på velgerne, ikke svik medlemmene – og kjemp om ordføreren.</p></div></div>`}
 function barHTML(){const per=S.screen==='end'?'Sluttresultat':S.screen==='election'?`Valgnatt ${S.period+1}`:S.screen==='mayor'?`Konstituerende møte ${S.m.e}`:`Periode ${S.period+1}`;
- return `<div class="bar"><b>Kommunestyret i Fjordvik</b><span class="code">Spillkode <b>${S.code}</b> · ${per}${S.net!=='off'?` · <span id="netbar">${netLabel()}</span>`:''}</span><span><button data-a="home">Forsiden</button></span></div>`}
+ return `<div class="bar"><b>Kommunestyret i Fjordvik</b><span class="code">Spillkode <b>${S.code}</b> · ${per}${S.net!=='off'?` · <span id="netbar">${netLabel()}</span>`:''}</span><span><button data-a="showqr">QR-kode</button> <button data-a="home">Forsiden</button></span></div>`}
 
-function render(){if(location.hash==='#parti')return renderCard();
+function render(){if(location.hash.startsWith('#parti'))return renderCard();
  if(!S||S.screen==='home'){top.innerHTML=heroHTML();return renderHome()}
  if(S.screen==='setup'){top.innerHTML=`<div class="bar"><b>Kommunestyret i Fjordvik</b><span><button data-a="home">Forsiden</button></span></div>`;return renderSetup()}
  top.innerHTML=barHTML();
@@ -816,11 +824,13 @@ function renderSetup(){const g=setup(draft.n,draft.seed),st=startState(g.parties
  ${hasFB()?'':'<p class="small muted">Skal gruppene stemme på egne mobiler, må spillet ligge på en egen nettside koblet til Firebase. Se veiledningen som fulgte med filene.</p>'}
  <div class="actions"><button class="btn" data-a="start">Start spillet</button></div>
  <h3 style="margin-top:28px">Slik åpner gruppene partikortet</h3>
- <p>Del lenken til denne siden med elevene. De trykker <b>«Vi er en gruppe»</b> og skriver inn koden:</p>
+ <p>Elevene skanner QR-koden under, eller åpner nettsiden, trykker <b>«Vi er en gruppe»</b> og skriver inn koden:</p>
  <div class="codebox"><span>Spillkode</span><b>${fmtCode(draft.n,draft.seed)}</b></div>
  ${draft.net==='local'?'<p><a href="#parti" target="_blank" rel="noopener">Åpne en elevfane</a> – gjenta for hvert parti du vil teste.</p>':''}
- <p class="muted small">Vil du vise en QR-kode? Lim inn lenken du deler med elevene.</p>
- <div class="field"><input id="lnk" type="url" placeholder="https://…" aria-label="Lenke til spillet"><button data-a="qr">Lag QR-kode</button></div><div id="qr"></div></div>`}
+ <p class="muted small">QR-koden inneholder spillkoden, så elevene kommer rett til dette spillet. ${baseLink()?'Stemmer ikke adressen, kan du endre den her:':'Lim inn adressen til nettsiden der spillet ligger:'}</p>
+ <div class="field"><input id="lnk" type="url" placeholder="https://…" value="${esc(baseLink())}" aria-label="Adressen til spillet"><button data-a="qr">${baseLink()?'Oppdater QR-kode':'Lag QR-kode'}</button></div><div id="qr"></div>
+ ${baseLink()?`<p class="small" style="word-break:break-all">Lenke for elevene: ${esc(studentLink(baseLink(),fmtCode(draft.n,draft.seed)))}</p>`:''}<p class="small muted">Du kan også vise QR-koden under spillet med knappen «QR-kode» øverst.</p></div>`;
+ if(baseLink())drawQR(document.getElementById('qr'),studentLink(baseLink(),fmtCode(draft.n,draft.seed)))}
 
 function curCase(){return C[S.cases[S.period*3+S.idx]]}
 function sideHTML(seatsIn,seatsEmpty){const ids=S.parties,k=S.kassa,seats=seatsIn||S.seats,m=S.mayor;
@@ -1098,29 +1108,32 @@ const LOCKK='fjordvik-laas-v3';
 function saveCard(){store(CKEY,CS,true);store(CKEY,CS)}
 function cardMode(ck){if(hasFB())return 'firebase';try{if(localStorage.getItem(NET.lkey(ck)))return 'local'}catch(e){}return 'off'}
 // Partivalget låses på enheten. I testmodus (flere faner i samme nettleser) gjelder låsen bare fanen.
-function getLock(mode){return load(LOCKK,mode==='local')}
-function setLock(mode,v){if(v)store(LOCKK,v,mode==='local');else{try{(mode==='local'?sessionStorage:localStorage).removeItem(LOCKK)}catch(e){}}}
+function getLock(mode){const m=load(LOCKK,mode==='local');return m&&m.codes?m.codes:{}}
+function setLock(mode,code,v){const m=getLock(mode);if(v)m[code]=v;else delete m[code];store(LOCKK,{codes:m},mode==='local')}
 const esc=s=>String(s).replace(/[<>&]/g,'');
 function aboutHTML(me){return `<details class="about"><summary>Om ${P[me].name}</summary><p class="small" style="margin:6px 0">${P[me].desc}</p><a class="small" href="${PSITE[me]}" target="_blank" rel="noopener">Partiets nettside og program</a></details>`}
 function renderCard(){top.innerHTML=`<div class="bar"><b>Partikort · Fjordvik</b></div>`;
+ const hm=location.hash.match(/^#parti[=\-]?([3-6]-?\d{4})$/);
+ if(hm){const pcx=parseCode(hm[1]);try{history.replaceState(null,'',location.pathname+location.search+'#parti')}catch(e){}
+  if(pcx){const code=fmtCode(pcx.n,pcx.seed);if(CS.code!==code){CSUB.clear();NET.stop();CS={code};SL.state=null;SL.presP='';SL.pres={};saveCard()}}}
  const pc=CS.code&&parseCode(CS.code);
  if(!pc){app.innerHTML=`<div class="card"><h2 style="font-size:30px">Åpne partikortet</h2><p>Skriv inn spillkoden som læreren viser på skjermen.</p>
   <div class="field big"><input id="code" inputmode="numeric" autocomplete="off" placeholder="4-1234" aria-label="Spillkode"><button class="btn" data-a="code">Åpne</button></div><p id="err" class="neg" role="alert"></p></div>`;return}
- const g=setup(pc.n,pc.seed),ck=codeKey(CS.code),mode=cardMode(ck),lock=getLock(mode);
- if(lock&&lock.code===CS.code&&g.parties.includes(lock.party)&&!CS.party){CS.party=lock.party;CS.t=lock.t;saveCard()}
+ const g=setup(pc.n,pc.seed),ck=codeKey(CS.code),mode=cardMode(ck),lock=getLock(mode)[CS.code];
+ if(lock&&g.parties.includes(lock.party)&&!CS.party){CS.party=lock.party;CS.t=lock.t;saveCard()}
  if(!CS.party||!g.parties.includes(CS.party)){
-  if(mode!=='off'){if(NET.mode!==mode||NET.code!==ck){CSUB.clear();SL.state=null;NET.start(ck,mode).then(ok=>{if(ok)CSUB.sub('pres','presence',v=>{SL.pres=v||{};if(!CS.party&&location.hash==='#parti')renderCard()})})}
-   else CSUB.sub('pres','presence',v=>{SL.pres=v||{};if(!CS.party&&location.hash==='#parti')renderCard()})}
+  if(mode!=='off'){if(NET.mode!==mode||NET.code!==ck){CSUB.clear();SL.state=null;NET.start(ck,mode).then(ok=>{if(ok)CSUB.sub('pres','presence',v=>{SL.pres=v||{};if(!CS.party&&location.hash.startsWith('#parti'))renderCard()})})}
+   else CSUB.sub('pres','presence',v=>{SL.pres=v||{};if(!CS.party&&location.hash.startsWith('#parti'))renderCard()})}
   const taken=i=>mode==='firebase'&&Object.entries((SL.pres||{})[i]||{}).some(([dv,t])=>dv!==DEV&&Date.now()-t<45000);
   app.innerHTML=`<div class="card"><div class="kick">Spillkode ${fmtCode(pc.n,pc.seed)}</div><h2 style="font-size:30px">Hvilket parti har dere fått?</h2>
   <p class="small muted">Velg partiet læreren har gitt dere. Dere kan ikke bytte parti senere i spillet.</p>
   <div class="plist2">${g.parties.map(id=>`<button data-a="cp" data-p="${id}" ${taken(id)?'disabled':''} style="--pc:${P[id].color};--pf:${P[id].fg}">${P[id].name}${taken(id)?'<small> – valgt av en annen mobil</small>':''}</button>`).join('')}</div><button data-a="cc">Bytt spillkode</button></div>`;return}
  if(!CS.t){CS.t=Date.now();saveCard()}
  const id=CS.party,p=P[id];
- app.innerHTML=`<div class="card"><div class="phead slim" style="--pc:${p.color};--pf:${p.fg}"><h2>${p.name}</h2><span class="small">Spillkode ${fmtCode(pc.n,pc.seed)}</span></div><div id="live">${liveHTML()}</div></div>`;
+ app.innerHTML=`<div class="card"><div class="phead slim" style="--pc:${p.color};--pf:${p.fg}"><h2>${p.name}</h2><span class="small">Spillkode ${fmtCode(pc.n,pc.seed)}</span></div><div id="live">${liveHTML()}</div><p class="small muted" style="text-align:center;margin-top:18px">Står det en annen spillkode på storskjermen? <button class="linkbtn" data-a="cc">Bytt spillkode</button></p></div>`;
  if(mode!=='off'&&(NET.mode!==mode||NET.code!==ck)){CSUB.clear();SL.state=null;SL.presP='';NET.start(ck,mode).then(ok=>{if(ok){NET.presence(CS.party);SL.presP=CS.party+ck;cardSync()}liveCard()})}
  else if(mode!=='off'){if(SL.presP!==CS.party+ck){NET.presence(CS.party);SL.presP=CS.party+ck}cardSync()}}
-function releaseMe(){const mode=cardMode(codeKey(CS.code));setLock(mode,null);if(NET.mode!=='off'&&CS.party)NET.set('presence/'+CS.party+'/'+DEV,null);clearInterval(NET.hb);CS.party=null;CS.t=0;SL.presP='';saveCard();CSUB.clear();renderCard()}
+function releaseMe(){const mode=cardMode(codeKey(CS.code));setLock(mode,CS.code,null);if(NET.mode!=='off'&&CS.party)NET.set('presence/'+CS.party+'/'+DEV,null);clearInterval(NET.hb);CS.party=null;CS.t=0;SL.presP='';saveCard();CSUB.clear();renderCard()}
 function fxHTML(cid,party,k,poll){const ev=effect(cid,party,[k],[],k,poll);return `<div class="fx"><span>Stemmer dere for: medlemmer <b class="${cls(ev.dm)}">${sign(ev.dm)}</b>${ev.dvVote?`, velgere <b class="${cls(ev.dvVote)}">${sign(ev.dvVote)}</b>`:''}</span><span>Blir vedtatt: velgere <b class="${cls(ev.dvRes)}">${sign(ev.dvRes)}</b></span></div>`}
 function cardSync(){CSUB.sub('state','state',v=>{SL.state=v;cardSubs();liveCard()});CSUB.sub('rel','release/'+CS.party,v=>{if(v&&v>(CS.t||0))releaseMe()});cardSubs()}
 function cardSubs(){const st=SL.state;if(!st||!CS.party)return;CSUB.sub('offers','offers/'+(st.offerKey||st.caseKey),v=>{SL.offers=v||{};liveCard()});
@@ -1238,9 +1251,9 @@ function act(a,d){
  case 'net':draft.net=d.m;break;
  case 'reroll':draft.seed=1000+Math.floor(Math.random()*9000);break;
  case 'start':newGame(draft.n,draft.seed,draft.net);if(S.net!=='off'){TS.clear();render();NET.start(codeKey(S.code),S.net).then(ok=>{if(!ok){S.netErr=NET.err||'Ukjent feil';S.net='off'}else{NET.set('',null);S.netErr=''}save();TS.clear();render()});return}break;
- case 'qr':{const v=(document.getElementById('lnk').value||'').trim(),box=document.getElementById('qr');if(!/^https:\/\//.test(v)){box.textContent='Lenken må begynne med https://';return}
-  const mk=()=>{box.innerHTML='';try{new QRCode(box,{text:v.includes('#')?v:v+'#parti',width:200,height:200})}catch(e){box.textContent='Klarte ikke å lage QR-kode.'}};
-  if(window.QRCode)mk();else{loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').then(mk,()=>{box.textContent='QR-koden kunne ikke lastes. Del lenken direkte.'})}return}
+ case 'qr':{const v=(document.getElementById('lnk').value||'').trim(),box=document.getElementById('qr');if(!/^https:\/\//.test(v)){box.textContent='Adressen må begynne med https://';return}store(LNK,v.split('#')[0]);break}
+ case 'showqr':{const l=baseLink(),o=document.createElement('div');o.className='overlay';o.innerHTML=`<div class="box qrbox" role="dialog" aria-modal="true"><b>Spillkode ${S.code}</b>${l?`<div id="qrbig"></div><p class="small" style="word-break:break-all;margin:0">${esc(studentLink(l,S.code))}</p>`:'<p class="small" style="margin:0">Legg inn adressen til spillet når du starter et nytt spill, så vises QR-koden her.</p>'}<div class="actions" style="margin:0"><button class="btn" data-a="qrclose">Lukk</button></div></div>`;document.body.appendChild(o);if(l)drawQR(o.querySelector('#qrbig'),studentLink(l,S.code),260);return}
+ case 'qrclose':{const o=document.querySelector('.overlay');if(o)o.remove();return}
  case 'negotiate':S.phase='negotiate';T.left=300;save();render();startTimer();tick();return;
  case 'tgo':T.run?stopTimer():startTimer();tick();return;
  case 'tadd':T.left+=60;tick();return;
@@ -1286,7 +1299,7 @@ function act(a,d){
  case 'newgame':goTeacher();return;
  case 'dlg-yes':case 'dlg-no':{const o=document.querySelector('.overlay');if(o)o.remove();const f=dlg;dlg=null;if(a==='dlg-yes'&&f)f();return}
  case 'code':{const v=document.getElementById('code').value,pc=parseCode(v);if(!pc){document.getElementById('err').textContent='Koden ser ikke riktig ut. Den består av ett tall fra 3 til 6 og fire sifre, for eksempel 4-1234.';return}CS={code:fmtCode(pc.n,pc.seed)};saveCard();break}
- case 'cp':{const pid=d.p,ck=codeKey(CS.code),mode=cardMode(ck);ask(`Er dere ${P[pid].name}? Dere kan ikke bytte parti senere.`,`Ja, vi er ${P[pid].name}`,()=>{CS.party=pid;CS.t=Date.now();saveCard();setLock(mode,{code:CS.code,party:pid,t:CS.t});
+ case 'cp':{const pid=d.p,ck=codeKey(CS.code),mode=cardMode(ck);ask(`Er dere ${P[pid].name}? Dere kan ikke bytte parti senere.`,`Ja, vi er ${P[pid].name}`,()=>{CS.party=pid;CS.t=Date.now();saveCard();setLock(mode,CS.code,{party:pid,t:CS.t});
   if(NET.mode!=='off'){NET.presence(pid);SL.presP=pid+ck;CSUB.clear();cardSync()}window.scrollTo(0,0);render()});return}
  case 'sicode':{const el=document.getElementById('icode'),v=(el&&el.value||'').trim(),pc=parseCode(CS.code);if(!pc||!CS.party)return;const hit=setup(pc.n,pc.seed).cases.find(cid=>icode(pc.seed,cid,CS.party)===v);
   if(!hit){const e=document.getElementById('ierr');if(e)e.textContent='Koden stemmer ikke. Sjekk at dere har skrevet den riktig.';return}CS.ins=[...(CS.ins||[]).filter(x=>x!==hit),hit];saveCard();break}
@@ -1297,7 +1310,7 @@ function act(a,d){
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;act(b.dataset.a,b.dataset)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code')act('code',{});if(e.key==='Enter'&&e.target.id==='icode')act('sicode',{});if(e.key==='Escape'&&dlg!==null)act('dlg-no',{})});
-window.addEventListener('hashchange',()=>{if(location.hash!=='#parti'){CSUB.clear();if(!S)NET.stop()}render()});
+window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#parti')){CSUB.clear();if(!S)NET.stop()}render()});
 render();
 
 }
